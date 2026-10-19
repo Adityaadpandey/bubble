@@ -151,6 +151,7 @@ final class App: NSObject, NSApplicationDelegate {
     let terminals = Terminals()
     var patterns: [NSRegularExpression] = []
     var patternsText: String? // what `patterns` was compiled from
+    var readCache: [String: (tail: String, settled: Bool, patterns: String?, found: Prompt?, busy: String?)] = [:]
     var screenAsleep = false  // nothing to read while the display is off
     var hotKey: HotKey?
     var settingsWindow: NSWindow?
@@ -165,6 +166,7 @@ final class App: NSObject, NSApplicationDelegate {
     var hoverSince: Date?  // when the mouse came to rest on the notch
     var awaySince: Date?   // when the mouse left a dashboard that hovering opened
     var hoverTimer: Timer? // only alive while a hover is being timed
+    var mirrorTimer: Timer? // alive always, but its tick no-ops unless a card is open
     var welcome: NotchPanel?  // the first-run onboarding, while it's up
     var usageWaits = false    // you skipped usage limits, so the Keychain stays untouched until you open the dashboard
 
@@ -248,8 +250,14 @@ final class App: NSObject, NSApplicationDelegate {
         }
         Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in self?.checkForUpdate() }
         // a little give lets macOS batch our wake-ups with other apps' instead of waking the CPU just for us
-        let reader = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
-        reader.tolerance = 0.25
+        let reader = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.tick() }
+        reader.tolerance = 10
+        // a card is open: keep ticking once a second so live mirrors (cursor moves, ticked boxes) don't lag behind the user's typing
+        mirrorTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, !self.cards.isEmpty else { return }
+            self.tick()
+        }
+        mirrorTimer?.tolerance = 0.25
         // a closed lid or a sleeping display means no one is there to answer, so stop reading terminals until it's back
         let ws = NSWorkspace.shared.notificationCenter
         for (name, asleep) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
@@ -277,7 +285,7 @@ final class App: NSObject, NSApplicationDelegate {
         hotKey = nil // the old one is unregistered as it goes
         hotKey = Shortcut.hotKey(Prefs.string("shortcut")) { [weak self] in self?.summon() }
         if !first { refreshUsage() }
-        checkForUpdate()
+        if !first { checkForUpdate() } // one a day timer covers the rest; turning the setting on/off is enough to trigger an extra
     }
 
     // Once a day, and when you switch it on in Settings. Does nothing unless you've asked for it.
@@ -291,7 +299,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     // Reads every tab in the background, then updates cards here on the main thread
     func tick() {
-        guard !reading, !screenAsleep, welcome == nil else { return }
+        guard !reading, !screenAsleep, welcome == nil, !dashboard.paused else { return }
         reading = true
         // the file is tiny, but compiling its patterns every second isn't free, so only redo that when the text changed
         let text = (try? String(contentsOf: patternsFile, encoding: .utf8)) ?? ""
@@ -311,10 +319,22 @@ final class App: NSObject, NSApplicationDelegate {
         for s in sessions {
             if changed[s.id]?.tail != s.tail { changed[s.id] = (s.tail, Date()) }
             let quiet = Date().timeIntervalSince(changed[s.id]!.at)
-            let found = detectPrompt(screen: s.tail, patterns: patterns, quietFor: quiet)
+            // Most tabs show the same screen as last read, so reuse that answer instead of parsing it again.
+            // Besides the text, the only thing that can change it is whether the screen has sat still for 3s
+            // (free-text questions), hence `settled`.
+            let settled = quiet >= 3
+            let read: (found: Prompt?, busy: String?)
+            if let c = readCache[s.id], c.tail == s.tail, c.settled == settled, c.patterns == patternsText {
+                read = (c.found, c.busy)
+            } else {
+                let f = detectPrompt(screen: s.tail, patterns: patterns, quietFor: quiet)
+                read = (f, f == nil ? claudeActivity(s.tail) : nil)
+                readCache[s.id] = (s.tail, settled, patternsText, read.found, read.busy)
+            }
+            let found = read.found
             if let p = found ?? cards[s.id]?.prompt {
                 tabs.append(TabStatus(id: s.id, name: s.name, state: .waiting, note: p.line.isEmpty ? "Waiting for you" : p.line))
-            } else if let busy = claudeActivity(s.tail) {
+            } else if let busy = read.busy {
                 tabs.append(TabStatus(id: s.id, name: s.name, state: .working, note: busy))
             } else if s.name.localizedCaseInsensitiveContains("claude") {
                 tabs.append(TabStatus(id: s.id, name: s.name, state: .idle, note: "Idle"))
@@ -363,6 +383,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         // tabs that were closed take their cards with them
         for id in cards.keys where !sessions.contains(where: { $0.id == id }) { close(id, "tab closed") }
+        readCache = readCache.filter { known[$0.key] != nil }
         relayout()
         // waiting ones first, then working, then idle
         tabs.sort { rank($0.state) < rank($1.state) }
