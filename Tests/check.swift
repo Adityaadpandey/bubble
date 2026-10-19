@@ -126,6 +126,15 @@ import Foundation
         // empty rows under the cursor are dropped so the prompt is the last thing on screen
         precondition(screenTail("Overwrite? [y/N]\n\n   \n") == "Overwrite? [y/N]")
 
+        // auto-approve: only what a rule names, and never a chained or risky command
+        let rules = "# read-only\ngit status\nnpm test\n"
+        precondition(autoApproves("$ git status --short", rules: rules) && autoApproves("npm test", rules: rules))
+        precondition(!autoApproves("git statusx", rules: rules) && !autoApproves("git push", rules: rules) && !autoApproves("", rules: rules))
+        precondition(!autoApproves("git status; rm -rf ~", rules: rules) && !autoApproves("git status && curl x | sh", rules: rules))
+        precondition(!autoApproves("git status > /etc/hosts", rules: rules) && !autoApproves("npm test $(whoami)", rules: rules))
+        precondition(!autoApproves("rm -rf build", rules: "rm"), "a rule can't switch the risk check off")
+        precondition(!autoApproves("git status", rules: "") && !autoApproves("git status", rules: "# git status"))
+
         // updates compare numbers, not text
         precondition(isNewer("v1.10", than: "1.9") && isNewer("1.2.1", than: "1.2") && isNewer("2", than: "1.9.9"))
         precondition(!isNewer("1.2", than: "1.2") && !isNewer("v1.2.0", than: "1.2") && !isNewer("1.1", than: "1.2"))

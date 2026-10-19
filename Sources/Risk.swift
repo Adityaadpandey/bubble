@@ -22,3 +22,18 @@ func riskNotes(_ text: String) -> [String] {
             ? nil : rule.note
     }
 }
+
+/// Does a command you wrote an auto-approve rule for match? `rules` is the Settings text, one rule per line, e.g.
+///   git status
+///   npm test
+/// "git status --short" matches the first, "git statusx" and "git status; rm -rf ~" don't. Anything chained,
+/// redirected or expanded (; & | < > $ ` or a new line) is refused outright, since a rule for one command must
+/// not wave through a second one riding along, and so is anything riskNotes flags.
+func autoApproves(_ command: String, rules: String) -> Bool {
+    var cmd = command.trimmingCharacters(in: .whitespacesAndNewlines)
+    if cmd.hasPrefix("$ ") { cmd = String(cmd.dropFirst(2)) }
+    guard !cmd.isEmpty, cmd.rangeOfCharacter(from: CharacterSet(charactersIn: ";&|<>$`\\\n\r")) == nil, riskNotes(cmd).isEmpty else { return false }
+    return rules.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        .contains { cmd == $0 || cmd.hasPrefix($0 + " ") }
+}
