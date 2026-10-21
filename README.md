@@ -90,6 +90,17 @@ Claude Code does this once you've connected it. For anything else that can run a
 
 **pi** has an extension for it. Copy [`integrations/pi-bubble.ts`](integrations/pi-bubble.ts) to `~/.pi/agent/extensions/bubble.ts` and Bubble pings you whenever pi has finished and won't carry on by itself.
 
+**melon** can ping Bubble from a `stop` hook. Add this to `~/Library/Application Support/melon/config.toml`:
+
+```toml
+hooks_enabled = true
+
+[[hooks]]
+name = "bubble"
+trigger = "stop"
+command = "/Applications/Bubble.app/Contents/MacOS/Bubble notify 'melon finished'"
+```
+
 ### Shows what's running and how much you have left
 
 <img src="docs/dashboard.jpg" alt="The Bubble dashboard showing waiting and working tabs, and usage limits for Claude, Codex and Command Code">
