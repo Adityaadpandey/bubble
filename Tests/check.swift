@@ -211,6 +211,18 @@ import Foundation
         try! Data("{ oops".utf8).write(to: file)
         precondition((try? ClaudeHooks.connect(file)) == nil && String(data: try! Data(contentsOf: file), encoding: .utf8) == "{ oops")
 
+        // connecting melon: other settings stay, hooks_enabled gets switched on, doing it twice changes nothing, disconnecting leaves the rest
+        let toml = FileManager.default.temporaryDirectory.appendingPathComponent("bubble-check-melon.toml")
+        try! Data("model = \"x\"\nhooks_enabled = false\n\n[[hooks]]\nname = \"mine\"\ntrigger = \"stop\"\ncommand = \"true\"\n".utf8).write(to: toml)
+        try! MelonHooks.connect(toml)
+        try! MelonHooks.connect(toml)
+        let melon = try! String(contentsOf: toml, encoding: .utf8)
+        precondition(melon.contains("hooks_enabled = true") && !melon.contains("= false") && melon.contains("model = \"x\"") && melon.contains("name = \"mine\""))
+        precondition(melon.components(separatedBy: "# >>> Bubble").count == 2 && MelonHooks.connected(toml))
+        try! MelonHooks.disconnect(toml)
+        let back = try! String(contentsOf: toml, encoding: .utf8)
+        precondition(!back.contains("Bubble") && back.contains("name = \"mine\"") && !MelonHooks.added(toml))
+
         print("all checks passed")
     }
 }

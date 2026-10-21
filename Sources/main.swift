@@ -242,6 +242,8 @@ final class App: NSObject, NSApplicationDelegate {
         // already connected to Claude Code but from an old copy of the app (moved, renamed): follow it quietly
         if ClaudeHooks.added && !ClaudeHooks.connected() { try? ClaudeHooks.connect() }
         dashboard.claudeConnected = ClaudeHooks.connected() || !ClaudeHooks.claudeInstalled
+        // same for melon: once it's been connected, keep the hook pointing at this copy of the app
+        if MelonHooks.added() && !MelonHooks.connected() { try? MelonHooks.connect() }
         Prefs.register()
         applyChoices()
         // Settings writes straight to UserDefaults, so changes to the hotkey or the usage meters are noticed here
@@ -816,6 +818,10 @@ final class App: NSObject, NSApplicationDelegate {
             log("couldn't connect Claude Code hooks: \(error)")
             NSSound.beep()
         }
+        // melon rides along with the same Connect: no separate step for a tool most people don't have
+        if MelonHooks.installed {
+            do { try MelonHooks.connect(); log("connected melon hook") } catch { log("couldn't connect melon hook: \(error)") }
+        }
         dashboard.claudeConnected = ClaudeHooks.connected()
     }
 
@@ -823,6 +829,7 @@ final class App: NSObject, NSApplicationDelegate {
         do {
             try ClaudeHooks.disconnect()
             log("disconnected Claude Code hooks")
+            try MelonHooks.disconnect()
         } catch {
             log("couldn't disconnect Claude Code hooks: \(error)")
             NSSound.beep()
