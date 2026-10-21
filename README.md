@@ -90,16 +90,7 @@ Claude Code does this once you've connected it. For anything else that can run a
 
 **pi** has an extension for it. Copy [`integrations/pi-bubble.ts`](integrations/pi-bubble.ts) to `~/.pi/agent/extensions/bubble.ts` and Bubble pings you whenever pi has finished and won't carry on by itself.
 
-**melon** can ping Bubble from a `stop` hook. Add this to `~/Library/Application Support/melon/config.toml`:
-
-```toml
-hooks_enabled = true
-
-[[hooks]]
-name = "bubble"
-trigger = "stop"
-command = "/Applications/Bubble.app/Contents/MacOS/Bubble notify 'melon finished'"
-```
+**melon** is connected for you. When Bubble connects Claude Code (the Connect button in onboarding or the dashboard), it also adds a `stop` hook to `~/Library/Application Support/melon/config.toml` and turns on `hooks_enabled`, if melon is on your Mac. Disconnecting takes it back out. Restart any melon that's already running so it picks the hook up.
 
 ### Shows what's running and how much you have left
 
