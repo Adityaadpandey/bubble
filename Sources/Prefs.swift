@@ -10,7 +10,7 @@ enum Prefs {
         "updates.check": false,  // off: Bubble never talks to GitHub unless you turn this on
         "quiet.on": false, "quiet.from": 22, "quiet.to": 8, // no chime between these hours
         "shortcut": "ctrlOptSpace",
-        "watch.iterm": true, "watch.terminal": true, "watch.tmux": true, "watch.kitty": true, "watch.wezterm": true,
+        "watch.iterm": true, "watch.terminal": true, "watch.tmux": true, "watch.kitty": true, "watch.wezterm": true, "watch.rex": true,
         "meter.Claude": true, "meter.Codex": true, "meter.Command Code": true,
         "spacing": "comfortable", "accent": "system", "width": "normal", "textSize": "normal",
     ]

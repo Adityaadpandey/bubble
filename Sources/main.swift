@@ -93,6 +93,7 @@ if CommandLine.arguments.dropFirst().first == "hook" {
 //   TMUX_PANE=%5                           → "tmux:%5"
 //   KITTY_WINDOW_ID=7, KITTY_LISTEN_ON=unix:/tmp/kitty-123 → "kitty:/tmp/kitty-123#7"
 //   WEZTERM_PANE=4                         → "wezterm:4"
+//   REX_BLOCK=block:01a2-...-9134e2eb747b  → "rex:eb747b"
 //   ITERM_SESSION_ID=w0t5p0:3B3A957A-...   → "3B3A957A-..."
 // Terminal sets nothing, so it falls back to controllingTTY(). tmux comes first because it can sit inside any of the others.
 func hookSession(_ env: [String: String]) -> String? {
@@ -101,6 +102,7 @@ func hookSession(_ env: [String: String]) -> String? {
         return "kitty:" + socket.replacingOccurrences(of: "unix:", with: "") + "#" + id
     }
     if let pane = env["WEZTERM_PANE"] { return "wezterm:" + pane }
+    if let block = env["REX_BLOCK"] { return "rex:" + block.suffix(6) }
     return env["ITERM_SESSION_ID"]?.split(separator: ":").last.map(String.init)
 }
 

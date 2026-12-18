@@ -16,7 +16,7 @@ struct SettingsView: View {
     @AppStorage("textSize") private var textSize = "normal"
 
     private let sounds = ["Glass", "Ping", "Pop", "Tink", "Hero", "Funk", "Submarine", "Sosumi"]
-    private let terminals = [("iterm", "iTerm2"), ("terminal", "Terminal"), ("tmux", "tmux"), ("kitty", "kitty"), ("wezterm", "WezTerm")]
+    private let terminals = [("iterm", "iTerm2"), ("terminal", "Terminal"), ("tmux", "tmux"), ("kitty", "kitty"), ("wezterm", "WezTerm"), ("rex", "Rex")]
     private let meters = ["Claude", "Codex", "Command Code"]
 
     var body: some View {
