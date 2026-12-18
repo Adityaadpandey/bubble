@@ -34,7 +34,7 @@ Both put Bubble in Applications and open it. Run the same command again to updat
 
 Please install with one of these rather than downloading the zip in your browser. Bubble isn't notarized by Apple yet, so a browser download opens with "Apple could not verify Bubble.app". The commands above never show that.
 
-**You'll need** macOS 14 Sonoma or later, and one of [iTerm2](https://iterm2.com), the Terminal app that comes with your Mac, [tmux](#other-terminals), [kitty](#other-terminals) or [WezTerm](#other-terminals). No notch? Bubble hangs from the top middle of the screen instead.
+**You'll need** macOS 14 Sonoma or later, and one of [iTerm2](https://iterm2.com), the Terminal app that comes with your Mac, [tmux](#other-terminals), [kitty](#other-terminals), [WezTerm](#other-terminals) or [Rex](#other-terminals). No notch? Bubble hangs from the top middle of the screen instead.
 
 ## Getting set up
 
@@ -42,7 +42,7 @@ The first time you open Bubble, a short welcome drops out of the notch and walks
 
 <img src="docs/onboarding.jpg" alt="Bubble's welcome hanging from the notch, on the step that lets it control iTerm2 and Terminal, with iTerm2 allowed and an Allow button for Terminal">
 
-1. **Your terminal.** Click **Allow** next to iTerm2 and Terminal (whichever you use), then **OK** when macOS asks. That's how Bubble reads prompts and types your answers. tmux, kitty and WezTerm don't need this, see [Other terminals](#other-terminals).
+1. **Your terminal.** Click **Allow** next to iTerm2 and Terminal (whichever you use), then **OK** when macOS asks. That's how Bubble reads prompts and types your answers. tmux, kitty, WezTerm and Rex don't need this, see [Other terminals](#other-terminals).
 2. **Claude Code** (optional, only if it's installed). **Connect** adds two hooks to Claude Code's settings, so cards show the exact command or diff you're approving and Bubble pings you when Claude finishes.
 3. **Usage limits** (optional). **Show my limits** brings up macOS's Keychain prompt so Bubble can read Claude Code's login. Choose *Always Allow*. Skip it and Bubble leaves the Keychain alone until you open the dashboard.
 4. **Done.** Choose whether Bubble opens at login, and you're set.
@@ -64,7 +64,7 @@ It understands:
 
 Anything asking for a password stays in the terminal.
 
-In Terminal, Bubble can only type a line and press Enter, so a few answers need keys Terminal can't send: ticking checkboxes, typing your own reply to a Claude menu, and Claude's prompts with several questions. For those the card's ↗ button takes you to the tab. iTerm2, tmux, kitty and WezTerm handle everything.
+In Terminal, Bubble can only type a line and press Enter, so a few answers need keys Terminal can't send: ticking checkboxes, typing your own reply to a Claude menu, and Claude's prompts with several questions. For those the card's ↗ button takes you to the tab. iTerm2, tmux, kitty, WezTerm and Rex handle everything.
 
 ### Other terminals
 
@@ -77,6 +77,7 @@ Bubble reads and answers these through their own command line tools, so they nee
   listen_on unix:/tmp/kitty
   ```
 - **WezTerm** works with no setup.
+- **Rex** works with no setup. Bubble uses the `rex` command line that ships with the app.
 
 Ghostty, Warp and Alacritty can't be read from outside, so use tmux in them.
 
