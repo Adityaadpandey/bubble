@@ -607,6 +607,9 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func hook(_ note: Notification) {
         guard let id = note.object as? String, let info = note.userInfo as? [String: String] else { return }
         if let place = info["place"] { places[id] = place; cards[id]?.place = place }
+        // Reading is once a minute otherwise. The hook can fire a beat before Claude has drawn its menu,
+        // so look again shortly after, e.g. at 0s, 0.5s and 1.5s, instead of waiting for the next minute.
+        for delay in [0.0, 0.5, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.tick() } }
         if info["kind"] == "detail" {
             let d = Detail(title: info["title"] ?? "", body: info["body"] ?? "",
                            diff: (info["diff"] ?? "").split(separator: "\n").map(String.init))
