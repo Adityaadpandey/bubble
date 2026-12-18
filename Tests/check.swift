@@ -123,6 +123,10 @@ import Foundation
         let wez = parseWezTermPanes(Data(#"[{"pane_id":4,"title":"claude"},{"pane_id":5,"title":"zsh"}]"#.utf8), clients: Data(#"[{"focused_pane_id":5}]"#.utf8))
         precondition(wez.map(\.id) == ["4", "5"] && wez.map(\.name) == ["Claude Code", "zsh"] && wez.map(\.focused) == [false, true])
         precondition(parseWezTermPanes(Data("[]".utf8), clients: nil).isEmpty && parseKittyWindows(Data("nope".utf8)).isEmpty)
+        let rexBlocks = Data(#"{"blocks":[{"block_id":"block:aa-9134e2eb747b","window_id":"window:w1"},{"block_id":"block:aa-6d61bd5f9481","window_id":"window:w2"}]}"#.utf8)
+        let rexWins = Data(#"{"active_window_id":"window:w1","windows":[{"window_id":"window:w1","label":"Tunyt","focused_block_id":"block:aa-9134e2eb747b"},{"window_id":"window:w2","label":"api","focused_block_id":"block:aa-6d61bd5f9481"}]}"#.utf8)
+        let rex = parseRexPanes(blocks: rexBlocks, windows: rexWins, session: "work")
+        precondition(rex.map(\.id) == ["eb747b", "5f9481"] && rex.map(\.focused) == [true, false] && rex[0].name == "Rex work:Tunyt")
         // empty rows under the cursor are dropped so the prompt is the last thing on screen
         precondition(screenTail("Overwrite? [y/N]\n\n   \n") == "Overwrite? [y/N]")
 

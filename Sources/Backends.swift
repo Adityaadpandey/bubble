@@ -21,7 +21,7 @@ extension PaneBackend {
 // Terminals we know of, so a tmux pane counts as looked at when any of them is in front
 let terminalApps: Set<String> = [
     "com.googlecode.iterm2", "com.apple.Terminal", "net.kovidgoyal.kitty", "com.github.wez.wezterm", "com.mitchellh.ghostty",
-    "dev.warp.Warp-Stable", "org.alacritty", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92",
+    "dev.warp.Warp-Stable", "com.superlogical.rex", "org.alacritty", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92",
 ]
 
 func firstExisting(_ paths: [String]) -> String? { paths.first { FileManager.default.isExecutableFile(atPath: $0) } }
@@ -192,5 +192,61 @@ struct WezTermBackend: PaneBackend {
     func focus(_ id: String) {
         _ = cli(["activate-pane", "--pane-id", name(of: id)])
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.github.wez.wezterm").first?.activate()
+    }
+}
+
+// Rex (a Ghostty-based terminal) has no screen reading in its AppleScript, but its `rex` command line does it all.
+// Ids look like "rex:eb747b", the block's short id. Rex's commands need the session as well, so list() remembers
+// which session each block was in and a miss just lists again.
+final class RexBackend: PaneBackend {
+    let prefix = "rex:"
+    let bundle: String? = "com.superlogical.rex"
+    private let exe = firstExisting([
+        NSHomeDirectory() + "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+        "/opt/homebrew/bin/rex", "/usr/local/bin/rex",
+    ])
+    private var sessionOf: [String: String] = [:] // block short id → session label, only touched on Terminals.queue
+    // ponytail: one rex call per session per tick, fine for a handful of sessions, batch if it ever drags
+
+    func list() -> (fronts: [String], sessions: [Session])? {
+        guard let exe, let out = run(exe, ["ls", "--json"]),
+              let json = try? JSONSerialization.jsonObject(with: out) as? [String: Any] else { return nil }
+        var panes: [(Pane, String)] = []
+        for s in json["sessions"] as? [[String: Any]] ?? [] {
+            guard let label = s["label"] as? String,
+                  let blocks = run(exe, ["block", "ls", "-s", label, "--json"]),
+                  let windows = run(exe, ["window", "ls", "-s", label, "--json"]) else { continue }
+            panes += parseRexPanes(blocks: blocks, windows: windows, session: label).map { ($0, label) }
+        }
+        sessionOf = Dictionary(panes.map { ($0.0.id, $0.1) }, uniquingKeysWith: { $1 })
+        return (panes.filter(\.0.focused).map { prefix + $0.0.id },
+                panes.map { Session(id: prefix + $0.0.id, name: $0.0.name, tail: read(prefix + $0.0.id), window: 0, tab: 0, pane: 0) })
+    }
+
+    // ["-b", "eb747b", "-s", "restless-sierra"], or nil when that block is gone
+    private func target(_ id: String) -> [String]? {
+        guard sessionOf[name(of: id)] != nil || list() != nil, let s = sessionOf[name(of: id)] else { return nil }
+        return ["-b", name(of: id), "-s", s]
+    }
+
+    func read(_ id: String) -> String {
+        guard let exe, let t = target(id) else { return "" }
+        return screenTail(text(run(exe, ["capture", "--trim"] + t)))
+    }
+
+    // `rex send` types text as is, so "\r" is Enter and "\u{1b}[B" is the down arrow, the same bytes the other backends send
+    func send(_ id: String, _ keys: [String], gap: Double) -> Bool {
+        guard let exe, let t = target(id) else { return false }
+        for (i, key) in keys.enumerated() where !key.isEmpty {
+            if i > 0 { Thread.sleep(forTimeInterval: gap) }
+            guard run(exe, ["send"] + t + ["--", key]) != nil else { return false }
+        }
+        return true
+    }
+
+    func focus(_ id: String) {
+        guard let exe, let t = target(id) else { return }
+        _ = run(exe, ["block", "focus", name(of: id), "-s", t[3]])
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.superlogical.rex").first?.activate()
     }
 }

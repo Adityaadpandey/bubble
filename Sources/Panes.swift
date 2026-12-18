@@ -64,6 +64,26 @@ func parseWezTermPanes(_ list: Data, clients: Data?) -> [Pane] {
     }
 }
 
+// `rex block ls -s S --json` and `rex window ls -s S --json` for one Rex session, e.g.
+//   blocks:  {"blocks": [{"block_id": "block:01a2-...-9134e2eb747b", "window_id": "window:01a2-...-4656"}]}
+//   windows: {"active_window_id": "window:01a2-...-4656", "windows": [{"window_id": "window:01a2-...-4656", "label": "Tunyt",
+//             "focused_block_id": "block:01a2-...-9134e2eb747b"}]}
+// A pane's id is the last 6 characters of its block id ("eb747b"), the short id Rex's own commands take.
+// It's in front when it's the focused block of the window Rex shows. Rex doesn't say what a block runs, so the window's label names it.
+func parseRexPanes(blocks: Data, windows: Data, session: String) -> [Pane] {
+    let b = (try? JSONSerialization.jsonObject(with: blocks) as? [String: Any])?["blocks"] as? [[String: Any]] ?? []
+    let w = (try? JSONSerialization.jsonObject(with: windows) as? [String: Any]) ?? [:]
+    let wins = w["windows"] as? [[String: Any]] ?? []
+    return b.compactMap { block in
+        guard let full = block["block_id"] as? String else { return nil }
+        let win = wins.first { $0["window_id"] as? String == block["window_id"] as? String }
+        let label = win?["label"] as? String ?? "shell"
+        let active = w["active_window_id"] as? String == win?["window_id"] as? String
+        return Pane(id: String(full.suffix(6)), name: "Rex \(session):\(label)",
+                    focused: active && win?["focused_block_id"] as? String == full)
+    }
+}
+
 // The last 50 lines of a screen without the empty rows under the cursor, the same tail iTerm2 and Terminal give us
 func screenTail(_ screen: String) -> String {
     var lines = screen.components(separatedBy: "\n")
